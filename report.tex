@@ -1,0 +1,183 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.82in,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,float,hyperref,fancyhdr,array}
+\graphicspath{{figures/}}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\pagestyle{fancy}\fancyhf{}\lhead{Linear Algebra Project}\rhead{Rayleigh Quotient and Applications}\cfoot{\thepage}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\title{Linear Regression and the Rayleigh Quotient\\\large Part B Implementation with Part A Results}
+\author{Linear Algebra Project}
+\date{Fall 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+This report records the linear algebra methods and numerical results for the Auto MPG regression work already present in the repository and the completed Part B study on the Wine data. Part B implements the Rayleigh quotient, power iteration, Rayleigh quotient iteration, deflated PCA, Fisher discriminant directions, and a Fiedler-vector graph split. Built-in eigensolvers and scikit-learn estimators are used only for independent checks. The experiments use the prescribed seed, and all presented plots have descriptive titles and labeled axes.
+\end{abstract}
+\section{Introduction}
+The project connects least-squares regression to orthogonal projection, and connects the Rayleigh quotient to eigenvalue problems, dimensionality reduction, and graph cuts. Part A uses a standardized Auto MPG design matrix to compare normal equations, modified Gram--Schmidt QR, gradient descent, and scikit-learn. Part B uses all 178 observations and 13 standardized chemical measurements in the Wine data, with cultivar labels used only for supervised LDA and final evaluation of the two-class graph split.
+
+\section{Part A: least squares and numerical results}
+For design matrix $X$ and response $y$, minimizing $\|X\theta-y\|_2^2$ gives
+\[
+\nabla_\theta\|X\theta-y\|_2^2=2X^T(X\theta-y)=0,
+\qquad X^TX\theta=X^Ty.
+\]
+The Auto MPG table has 398 rows; dropping six rows with missing horsepower leaves 392. The name identifier is omitted and origin is encoded with two indicators. Keeping all three origin indicators alongside an intercept creates the exact relation $\mathbf 1=d_{Europe}+d_{Japan}+d_{USA}$, so the design is rank deficient. The smallest singular value of the all-three-dummy design is $1.10\times10^{-14}$.
+
+The features are standardized with training-set statistics after an 80/20 split. The intercept remains unscaled. Using only training statistics prevents information from the test observations from influencing model fitting. The normal-equation solution uses a linear solve. Modified Gram--Schmidt constructs $X=QR$ and solves $R\theta=Q^Ty$ by back substitution. The QR reconstruction error is $5.67\times10^{-15}$ and the coefficient difference from the normal equations is $2.12\times10^{-14}$.
+
+The normal-equation condition numbers were $\kappa(X)=12.2624$ and $\kappa(X^TX)=150.3665$, matching $\kappa(X)^2$ to numerical precision. Forming $X^TX$ squares the condition number, which can magnify floating-point error. Gradient descent uses $J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2$, whose Hessian is $H=X^TX/n$. The largest Hessian eigenvalue is 4.89915, so the stability boundary $2/\lambda_{\max}(H)$ is 0.40823. The learning rate 0.5 diverges, while the smaller tested rates remain stable.
+
+\begin{table}[H]\centering\scriptsize
+\caption{Part A test performance and the saved wall-clock fitting times.}
+\begin{tabular}{lrrrrrr}\toprule
+Method & max $|\theta-\theta_{sk}|$ & MSE & RMSE & MAE & $R^2$ & Time (s)\\\midrule
+Normal equations & $<10^{-12}$ & 10.6023 & 3.2561 & 2.4620 & 0.7923 & 0.00035\\
+Modified Gram--Schmidt QR & $<10^{-12}$ & 10.6023 & 3.2561 & 2.4620 & 0.7923 & 0.00088\\
+Gradient descent (10,000 iter.) & $<10^{-12}$ & 10.6023 & 3.2561 & 2.4620 & 0.7923 & 0.35698\\
+Scikit-learn LinearRegression & 0 & 10.6023 & 3.2561 & 2.4620 & 0.7923 & 0.00208\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]\centering\small
+\caption{Standardized normal-equation coefficients from Part A.}
+\begin{tabular}{lr lr lr}\toprule
+Term & Coefficient & Term & Coefficient & Term & Coefficient\\\midrule
+Intercept & 23.599361 & Weight & -5.393692 & Model year & 2.889178\\
+Cylinders & -0.580795 & Displacement & 1.989750 & Horsepower & -0.826385\\
+Acceleration & 0.118718 & Origin Japan & 0.132504 & Origin USA & -1.375644\\\bottomrule
+\end{tabular}
+\end{table}
+The fit times are short single-run measurements and are sensitive to runtime overhead. The residual check has $\|X^Tr\|_\infty$ below $1.4\times10^{-12}$, consistent with an orthogonal projection onto the design-matrix column space. The three largest standardized coefficients by magnitude were weight ($-5.394$), model year ($2.889$), and displacement ($1.990$). Displacement has a negative marginal correlation with MPG ($-0.805$) but a positive conditional coefficient here, illustrating how correlated predictors alter partial regression effects.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.80\linewidth]{a_feature_correlation_heatmap.png}
+\caption{Feature correlations for the cleaned Auto MPG data; weight, displacement, horsepower, and cylinders form a strongly correlated group.}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=.48\linewidth]{a_predicted_vs_actual.png}\hfill
+\includegraphics[width=.48\linewidth]{a_residuals_vs_predicted.png}
+\caption{Part A diagnostics from the saved notebook: test predictions track actual MPG, while the residual plot shows curvature and changing spread that a purely linear model does not capture.}
+\end{figure}
+
+\clearpage
+\section{Part B: Rayleigh quotient properties}
+For a symmetric matrix $A$ and nonzero $x$, the quotient is $R(A,x)=x^TAx/(x^Tx)$. Writing $x=\sum_i a_i v_i$ in an orthonormal eigenbasis gives
+\[
+R(A,x)=\frac{\sum_i\lambda_i a_i^2}{\sum_i a_i^2},
+\]
+a weighted average of the eigenvalues. Hence $\lambda_{\min}\le R(A,x)\le\lambda_{\max}$. Across 10,000 seeded random unit vectors on the Wine covariance matrix, the measured quotients stayed inside the verification range $[0.103962, 4.732437]$.
+
+To characterize stationary directions, set $q=x^TAx$ and $s=x^Tx$. Symmetry gives $\nabla q=2Ax$ and $\nabla s=2x$, and the quotient rule gives
+\[
+\nabla R(A,x)=\frac{2}{x^Tx}\big(Ax-R(A,x)x\big).
+\]
+Thus the gradient vanishes exactly when $Ax=R(A,x)x$, which is precisely the eigenvector equation. Conversely, every eigenvector is stationary. Scale invariance means these are stationary directions rather than isolated points on each ray.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.84\linewidth]{b1_rayleigh_histogram.png}
+\caption{Rayleigh quotients for 10,000 random unit vectors. Vertical lines show the minimum and maximum covariance eigenvalues.}
+\end{figure}
+
+\clearpage
+For quadratic accuracy, perturb a unit eigenvector $v$ by $\epsilon w$. Since the first derivative vanishes at $v$, the leading quotient error is second order: $|R(A,v+\epsilon w)-\lambda|=O(\epsilon^2)$. The fitted log--log slope over the numerically stable perturbation range was 2.0003. Very small perturbations approach floating-point precision and are excluded from the slope fit.
+\begin{figure}[H]\centering
+\includegraphics[width=.82\linewidth]{b1_quadratic_accuracy.png}
+\caption{Quadratic eigenvalue accuracy near the leading covariance eigenvector; the measured trend follows the reference slope two.}
+\end{figure}
+\section{B2: eigenvalue algorithms}
+Power iteration repeatedly applies $A$ and normalizes. If the initial vector has nonzero projection onto a unique dominant eigenvector, the asymptotic direction error contracts linearly by $|\lambda_2/\lambda_1|$. RQI solves $(A-R(A,x_k)I)y=x_k$ and normalizes $y$; for a symmetric matrix and a sufficiently close start near a simple eigenpair, its local eigenvalue error is cubic. RQI is local: a different starting vector can place it in the basin of a different eigenvalue. Here eight manual power steps initialize RQI in the basin of the largest covariance eigenvalue.
+
+\begin{table}[H]\centering
+\caption{B2 estimates for the leading eigenvalue of the standardized Wine covariance.}
+\begin{tabular}{lrrr}\toprule
+Method & Estimate & Iterations & Absolute error\\\midrule
+Power iteration & 4.7324369776 & 50 & 1.78e-15\\
+RQI & 4.7324369776 & 3 & 1.78e-15\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]\centering
+\includegraphics[width=.80\linewidth]{b2_eigenvalue_convergence.png}
+\caption{Absolute eigenvalue error by iteration. The semilog plot shows linear power convergence and rapid local convergence of RQI.}
+\end{figure}
+
+\clearpage
+\section{B3: PCA as quotient maximization}
+For a unit vector $v$, the variance of the centered projected data $Xv$ equals $v^TCv=R(C,v)$. Therefore its maximum is the largest covariance eigenvalue and its eigenvector is the first principal component. Deflating $C$ by $\lambda vv^T$ removes the identified eigendirection; repeating this procedure finds the next components. The explained-variance ratio is $\lambda_i/\operatorname{tr}(C)$.
+
+\begin{table}[H]\centering\small
+\caption{Manual deflation results and comparison with scikit-learn PCA. Direction agreement uses absolute cosine to ignore the arbitrary eigenvector sign.}
+\begin{tabular}{lrrrr}\toprule
+Component & Eigenvalue & Manual variance & sklearn variance & $|\cos|$\\\midrule
+PC1 & 4.732437 & 36.199\% & 36.199\% & 1.000000\\
+PC2 & 2.511081 & 19.207\% & 19.207\% & 1.000000\\
+PC3 & 1.454242 & 11.124\% & 11.124\% & 1.000000\\\bottomrule
+\end{tabular}
+\end{table}
+The manual components match scikit-learn up to sign, and their explained-variance ratios agree to numerical precision. The two-dimensional projection shows cultivar structure, although maximizing total variance is not designed to maximize class separation.
+\begin{figure}[H]\centering
+\includegraphics[width=.83\linewidth]{b3_pca_projection.png}
+\caption{Wine observations projected onto the first two manually computed principal components and colored by cultivar.}
+\end{figure}
+
+\clearpage
+\section{B4: Fisher linear discriminant}
+The between-class and within-class scatters are computed directly from class means and centered observations. Fisher's criterion is $J(w)=w^TS_Bw/(w^TS_Ww)$. With $S_W=LL^T$ and $u=L^Tw$, one obtains
+\[
+J(w)=\frac{u^T(L^{-1}S_BL^{-T})u}{u^Tu}.
+\]
+Thus the generalized eigenproblem is transformed to a standard symmetric eigenproblem. The factors are formed with triangular solves. The measured $\operatorname{cond}(S_W)$ was 1.874e+01; Cholesky succeeded without diagonal regularization (so $\epsilon=0$).
+
+\begin{table}[H]\centering\small
+\caption{Leading generalized eigenvalues and agreement with scikit-learn LDA directions up to scale and sign.}
+\begin{tabular}{lrr}\toprule
+Direction & Generalized eigenvalue & $|\cos|$ with sklearn\\\midrule
+LD1 & 9.081739 & 1.000000\\
+LD2 & 4.128469 & 1.000000\\\bottomrule
+\end{tabular}
+\end{table}
+PCA is unsupervised and seeks directions of high overall variance. LDA uses cultivar labels and maximizes between-class variation relative to within-class variation. Its projected classes therefore separate more clearly even when PCA retains more total data variance.
+\begin{figure}[H]\centering
+\includegraphics[width=.95\linewidth]{b4_pca_vs_lda.png}
+\caption{Side-by-side two-dimensional PCA and Fisher LDA projections, colored by cultivar.}
+\end{figure}
+
+\clearpage
+\section{B5: spectral graph partitioning}
+The graph uses the 130 standardized Wine observations from cultivars 0 and 1. Pairwise distances are computed from coordinate differences using NumPy, each row selects its ten nearest neighbors, and the symmetric union rule sets an undirected unit edge when either endpoint selects the other. The degree matrix is diagonal and $L=D-W$.
+
+For an undirected graph,
+\[
+x^TLx=\frac12\sum_{i,j}W_{ij}(x_i-x_j)^2
+=\sum_{(i,j)\in E}(x_i-x_j)^2\ge0.
+\]
+Therefore $L$ is positive semidefinite; also $L\mathbf 1=0$. A graph indicator has Laplacian energy determined by the cut edges. Relaxing the discrete indicator to a real vector orthogonal to $\mathbf 1$ yields the Fiedler-vector relaxation. The multiplicity of the zero eigenvalue counts connected components; a connected graph has positive algebraic connectivity $\lambda_2$.
+
+The Fiedler vector is computed with shifted power iteration on $\sigma I-L$, projecting out the constant vector after each multiplication. The graph is split by sign; labels are revealed only for scoring, and the better of the two label assignments is counted.
+
+\begin{table}[H]\centering\scriptsize
+\caption{Spectral split results across neighborhood sizes. Component count is checked from the Laplacian spectrum; accuracy is label-permutation invariant.}
+\begin{tabular}{rrrrrrr}\toprule
+$k$ & Components & $\lambda_2$ & Cut & Size 0 & Size 1 & Accuracy\\\midrule
+5 & 1 & 0.286688 & 20 & 64 & 66 & 96.15\%\\
+10 & 1 & 0.961616 & 65 & 63 & 67 & 96.92\%\\
+20 & 1 & 2.752253 & 156 & 61 & 69 & 98.46\%\\\bottomrule
+\end{tabular}
+\end{table}
+For $k=10$, the sign partition is visualized in PCA coordinates. Crosses indicate samples assigned to the opposite cultivar under the better label matching. Increasing $k$ changes both edge count and graph smoothness; accuracy need not increase monotonically because neighborhood geometry and class boundaries need not coincide.
+\begin{figure}[H]\centering
+\includegraphics[width=.82\linewidth]{b5_spectral_partition.png}
+\caption{The $k=10$ graph partition projected into the first two manual PCA coordinates. Crosses mark errors after the better label assignment.}
+\end{figure}
+
+\clearpage
+\section{Conclusion}
+Part A illustrates that normal equations, QR, and converged gradient descent recover the same least-squares solution, while scaling and conditioning govern numerical stability. Part B turns one quotient into several practical tools: extremal eigenvalue estimation, variance-maximizing PCA, supervised Fisher discrimination, and graph partitioning through algebraic connectivity. Agreement with separate library implementations supports the manual algorithms, while the graph results show that neighborhood construction affects connectivity and the resulting split.
+
+\section{References}
+\begin{enumerate}
+\item Linear Algebra Fall 2026 Semester Project specification, ``Linear Regression \& the Rayleigh Quotient,'' supplied project PDF, 2026.
+\item Scikit-learn developers, Wine recognition dataset documentation, \url{https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_wine.html}.
+\item Scikit-learn developers, PCA documentation, \url{https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html}.
+\item Scikit-learn developers, Linear Discriminant Analysis documentation, \url{https://scikit-learn.org/stable/modules/generated/sklearn.discriminant_analysis.LinearDiscriminantAnalysis.html}.
+\end{enumerate}
+\end{document}

@@ -1,0 +1,91 @@
+{
+  "wine": {
+    "samples": 178,
+    "features": 13,
+    "classes": [
+      59,
+      71,
+      48
+    ]
+  },
+  "b1": {
+    "lambda_min": 0.10396199182075322,
+    "lambda_max": 4.732436977583587,
+    "random_min": 0.2218781430195314,
+    "random_max": 3.7169047623099845,
+    "quadratic_slope": 2.000318449928396
+  },
+  "b2": {
+    "power_value": 4.732436977583589,
+    "power_iterations": 50,
+    "power_error": 1.7763568394002505e-15,
+    "rqi_value": 4.732436977583589,
+    "rqi_iterations": 3,
+    "rqi_error": 1.7763568394002505e-15,
+    "power_time": 0.00180460000410676,
+    "rqi_time": 0.0020662000169977546
+  },
+  "b3": {
+    "eigenvalues": [
+      4.73243697758359,
+      2.5110809296451246,
+      1.4542418678464666
+    ],
+    "explained_ratios": [
+      0.3619884809992633,
+      0.19207490257008947,
+      0.1112363053624998
+    ],
+    "sklearn_ratios": [
+      0.3619884809992632,
+      0.19207490257008938,
+      0.1112363053624998
+    ],
+    "cosines": [
+      0.9999999999999997,
+      0.9999999999999997,
+      0.9999999999999999
+    ]
+  },
+  "b4": {
+    "condition_SW": 18.73710074233529,
+    "regularization": 0.0,
+    "eigenvalues": [
+      9.081739435042465,
+      4.128469045639482
+    ],
+    "cosines": [
+      1.0,
+      1.0
+    ]
+  },
+  "b5": [
+    {
+      "k": 5,
+      "components": 1,
+      "algebraic connectivity (lambda2)": 0.28668848703977884,
+      "cut edges": 20,
+      "group 0 size": 64,
+      "group 1 size": 66,
+      "best label accuracy": 0.9615384615384616
+    },
+    {
+      "k": 10,
+      "components": 1,
+      "algebraic connectivity (lambda2)": 0.9616155313538863,
+      "cut edges": 65,
+      "group 0 size": 63,
+      "group 1 size": 67,
+      "best label accuracy": 0.9692307692307692
+    },
+    {
+      "k": 20,
+      "components": 1,
+      "algebraic connectivity (lambda2)": 2.7522532218328513,
+      "cut edges": 156,
+      "group 0 size": 61,
+      "group 1 size": 69,
+      "best label accuracy": 0.9846153846153847
+    }
+  ]
+}
